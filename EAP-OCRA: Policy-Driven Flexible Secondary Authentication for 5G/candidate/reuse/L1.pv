@@ -1,0 +1,175 @@
+set attacker = active.
+
+free usch: channel.
+free sch: channel [private].
+
+fun pair(bitstring, bitstring): bitstring.
+
+reduc forall x:bitstring, y:bitstring; fst(pair(x,y)) = x.
+reduc forall x:bitstring, y:bitstring; snd(pair(x,y)) = y.
+
+fun h(bitstring): bitstring.
+
+fun ctx(bitstring, bitstring, bitstring, bitstring): bitstring.
+fun thmsg1(bitstring, bitstring, bitstring): bitstring.
+fun payS1(bitstring, bitstring): bitstring.
+fun payC1(bitstring, bitstring): bitstring.
+
+fun kS(bitstring, bitstring): bitstring.
+fun kC(bitstring, bitstring): bitstring.
+fun sid_sigma(bitstring, bitstring): bitstring.
+fun msk_sigma(bitstring, bitstring): bitstring.
+fun emsk_sigma(bitstring, bitstring): bitstring.
+fun ocra(bitstring, bitstring): bitstring.
+
+fun senc(bitstring, bitstring): bitstring.
+reduc forall m:bitstring, k:bitstring; sdec(senc(m, k), k) = m.
+free probeKS, probeKC, probeMSK, probeEMSK: bitstring [private].
+
+free ID_C, ID_S, sigmaL1: bitstring.
+
+free Kcs: bitstring [private].
+free SID0, QC0, QS0: bitstring.
+
+free start, success: bitstring.
+
+event AAA_Begin(
+  bitstring, bitstring, bitstring, bitstring, bitstring
+).
+
+event UE_Accept(
+  bitstring, bitstring, bitstring, bitstring, bitstring, bitstring
+).
+
+event UE_Begin_Response(
+  bitstring, bitstring, bitstring, bitstring, bitstring
+).
+
+event AAA_Accept(
+  bitstring, bitstring, bitstring, bitstring, bitstring, bitstring
+).
+
+event SessionKey_UE(bitstring).
+event SessionKey_AAA(bitstring).
+
+event AAABegin(bitstring).
+event UERespond(bitstring).
+event AAAAccept(bitstring).
+event UEAccept(bitstring).
+event SendFreshChallengeNonce(bitstring, bitstring).
+event AcceptFreshChallengeNonce(bitstring, bitstring).
+event SendFreshResponseNonce(bitstring, bitstring).
+event AcceptFreshResponseNonce(bitstring, bitstring).
+event SendFreshOrderedChallenge(bitstring, bitstring).
+event AcceptFreshOrderedChallenge(bitstring, bitstring).
+event SendFreshOrderedResponse(bitstring, bitstring).
+event AcceptFreshOrderedResponse(bitstring, bitstring).
+
+let UE_L1 =
+  in(usch, reqid:bitstring);
+
+  let SID = SID0 in
+  let QC = QC0 in
+
+  out(usch, pair(ID_C, QC));
+
+  out(sch, pair(ID_C, pair(QC, SID)));
+
+  in(usch, msg1:bitstring);
+  let I    = fst(msg1) in
+  let r1   = snd(msg1) in
+  let Qreq = fst(r1) in
+  let RS   = snd(r1) in
+
+  let QC1 = fst(Qreq) in
+  let QS  = snd(Qreq) in
+
+  if I = ctx(sigmaL1, ID_C, ID_S, SID) then
+    if QC1 = QC then
+      let Secret = Kcs in
+      let TH     = h(thmsg1(sigmaL1, I, Qreq)) in
+      let KS     = kS(Secret, TH) in
+      let KC     = kC(Secret, TH) in
+      let RSexp  = ocra(KS, payS1(I, Qreq)) in
+
+      if RSexp = RS then
+        let Qresp = pair(QS, QC) in
+        let RC    = ocra(KC, payC1(I, Qresp)) in
+        let MSK   = msk_sigma(Secret, TH) in
+
+        event UE_Accept(ID_C, ID_S, SID, QC, QS, MSK);
+        event AcceptFreshOrderedChallenge((I, sigmaL1, pair(QC, QS), msk_sigma(Secret, TH)), pair(QC, QS));
+        event AcceptFreshChallengeNonce((I, sigmaL1, pair(QC, QS), msk_sigma(Secret, TH)), QS);
+        event UEAccept((I, sigmaL1, pair(QC, QS), msk_sigma(Secret, TH)));
+        event UE_Begin_Response(ID_C, ID_S, SID, QC, QS);
+        event SendFreshOrderedResponse((I, sigmaL1, pair(QC, QS), msk_sigma(Secret, TH)), pair(QS, QC));
+        event SendFreshResponseNonce((I, sigmaL1, pair(QC, QS), msk_sigma(Secret, TH)), QC);
+        event UERespond((I, sigmaL1, pair(QC, QS), msk_sigma(Secret, TH)));
+        event SessionKey_UE(MSK);
+          out(usch, senc(probeKS, KS)); out(usch, senc(probeKC, KC)); out(usch, senc(probeMSK, MSK)); out(usch, senc(probeEMSK, emsk_sigma(Secret, TH)));
+
+        out(usch, pair(I, pair(Qresp, RC)))
+      else 0
+    else 0
+  else 0.
+
+let AAA_L1 =
+  out(usch, start);
+
+  in(sch, initmsg:bitstring) [precise];
+  let IDC = fst(initmsg) in
+  let a1  = snd(initmsg) in
+  let QC  = fst(a1) in
+  let SID = snd(a1) in
+
+  let I = ctx(sigmaL1, IDC, ID_S, SID) in
+  let QS = QS0 in
+  let Qreq = pair(QC, QS) in
+
+  let Secret = Kcs in
+  let TH     = h(thmsg1(sigmaL1, I, Qreq)) in
+  let KS     = kS(Secret, TH) in
+  let KC     = kC(Secret, TH) in
+  let RS     = ocra(KS, payS1(I, Qreq)) in
+
+  event AAA_Begin(IDC, ID_S, SID, QC, QS);
+  event SendFreshOrderedChallenge((I, sigmaL1, pair(QC, QS), msk_sigma(Secret, TH)), pair(QC, QS));
+  event SendFreshChallengeNonce((I, sigmaL1, pair(QC, QS), msk_sigma(Secret, TH)), QS);
+  event AAABegin((I, sigmaL1, pair(QC, QS), msk_sigma(Secret, TH)));
+
+  out(usch, pair(I, pair(Qreq, RS)));
+
+  in(usch, msg2:bitstring);
+  let I2    = fst(msg2) in
+  let b1    = snd(msg2) in
+  let Qresp = fst(b1) in
+  let RC    = snd(b1) in
+
+  if I2 = I then
+    if Qresp = pair(QS, QC) then
+      let RCexp = ocra(KC, payC1(I2, Qresp)) in
+      if RCexp = RC then
+        let MSK = msk_sigma(Secret, TH) in
+
+        event AAA_Accept(IDC, ID_S, SID, QC, QS, MSK);
+        event AcceptFreshOrderedResponse((I, sigmaL1, pair(QC, QS), msk_sigma(Secret, TH)), pair(QS, QC));
+        event AcceptFreshResponseNonce((I, sigmaL1, pair(QC, QS), msk_sigma(Secret, TH)), QC);
+        event AAAAccept((I, sigmaL1, pair(QC, QS), msk_sigma(Secret, TH)));
+        event SessionKey_AAA(MSK);
+          out(usch, senc(probeKS, KS)); out(usch, senc(probeKC, KC)); out(usch, senc(probeMSK, MSK)); out(usch, senc(probeEMSK, emsk_sigma(Secret, TH)));
+
+        out(usch, success)
+      else 0
+    else 0
+  else 0.
+
+query x:bitstring, q:bitstring; inj-event(AcceptFreshChallengeNonce(x,q)) ==> inj-event(SendFreshChallengeNonce(x,q)).
+
+query x:bitstring, q:bitstring; inj-event(AcceptFreshResponseNonce(x,q)) ==> inj-event(SendFreshResponseNonce(x,q)).
+
+query x:bitstring, q:bitstring; inj-event(AcceptFreshOrderedChallenge(x,q)) ==> inj-event(SendFreshOrderedChallenge(x,q)).
+
+query x:bitstring, q:bitstring; inj-event(AcceptFreshOrderedResponse(x,q)) ==> inj-event(SendFreshOrderedResponse(x,q)).
+
+process
+  (AAA_L1 | !UE_L1 | !AAA_L1)

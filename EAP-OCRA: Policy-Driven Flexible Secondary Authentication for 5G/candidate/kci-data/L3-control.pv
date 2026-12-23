@@ -1,0 +1,213 @@
+set attacker = active.
+
+free usch: channel.
+free sch: channel [private].
+
+fun pair(bitstring, bitstring): bitstring [data].
+
+reduc forall x:bitstring, y:bitstring; fst(pair(x,y)) = x.
+reduc forall x:bitstring, y:bitstring; snd(pair(x,y)) = y.
+
+fun h(bitstring): bitstring.
+
+fun ctx(bitstring, bitstring, bitstring, bitstring): bitstring.
+fun thmsg3(bitstring, bitstring, bitstring, bitstring, bitstring): bitstring.
+fun payS3(bitstring, bitstring, bitstring, bitstring): bitstring.
+fun payC3(bitstring, bitstring, bitstring, bitstring): bitstring.
+
+fun kS(bitstring, bitstring): bitstring.
+fun kC(bitstring, bitstring): bitstring.
+fun sid_sigma(bitstring, bitstring): bitstring.
+fun msk_sigma(bitstring, bitstring): bitstring.
+fun emsk_sigma(bitstring, bitstring): bitstring.
+fun ocra(bitstring, bitstring): bitstring.
+
+fun senc(bitstring, bitstring): bitstring.
+reduc forall m:bitstring, k:bitstring; sdec(senc(m, k), k) = m.
+free probeKS, probeKC, probeMSK, probeEMSK: bitstring [private].
+
+free ID_C, ID_S, sigmaL3: bitstring.
+
+free Kcs: bitstring [private].
+
+free start, success: bitstring.
+
+table usedChallenge(bitstring, bitstring, bitstring, bitstring).
+
+table usedResponse(bitstring, bitstring, bitstring, bitstring).
+
+event AAA_Begin(
+  bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring
+).
+
+event AAA_Gen_Challenge(bitstring, bitstring, bitstring, bitstring, bitstring).
+
+event UE_ReplayFree_Challenge(
+  bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring
+).
+
+event UE_Accept(
+  bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring
+).
+
+event UE_Begin_Response(
+  bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring
+).
+
+event UE_Gen_Response(bitstring, bitstring, bitstring, bitstring, bitstring).
+
+event AAA_ReplayFree_Response(
+  bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring
+).
+
+event AAA_Accept(
+  bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring, bitstring
+).
+
+event SessionKey_UE(bitstring).
+event SessionKey_AAA(bitstring).
+
+event AAABegin(bitstring).
+event UERespond(bitstring).
+event AAAAccept(bitstring).
+event UEAccept(bitstring).
+event AcceptUE(bitstring).
+event PeerBeginUE(bitstring).
+event AcceptAAA(bitstring).
+event PeerBeginAAA(bitstring).
+
+let UE_L3 =
+  in(usch, reqid:bitstring);
+
+  new SID: bitstring;
+  new QC : bitstring;
+
+  out(usch, pair(ID_C, QC));
+
+  out(sch, pair(ID_C, pair(QC, SID)));
+
+  in(usch, msg1:bitstring);
+  let I    = fst(msg1) in
+  let r1   = snd(msg1) in
+  let Qreq = fst(r1) in
+  let r2   = snd(r1) in
+  let RS   = fst(r2) in
+  let r3   = snd(r2) in
+  let CS   = fst(r3) in
+  let TS   = snd(r3) in
+
+  let QC1 = fst(Qreq) in
+  let QS  = snd(Qreq) in
+
+  if I = ctx(sigmaL3, ID_C, ID_S, SID) then
+    if QC1 = QC then
+      let Secret = Kcs in
+      let TH     = h(thmsg3(sigmaL3, I, Qreq, CS, TS)) in
+      let KS     = kS(Secret, TH) in
+      let KC     = kC(Secret, TH) in
+      let RSexp  = ocra(KS, payS3(I, Qreq, CS, TS)) in
+
+      if RSexp = RS then
+        get usedChallenge(=I, =Qreq, =CS, =TS) in
+          0
+        else
+          insert usedChallenge(I, Qreq, CS, TS);
+          event UE_ReplayFree_Challenge(ID_C, ID_S, SID, QC, QS, CS, TS);
+
+          let Qresp = pair(QS, QC) in
+          new TC: bitstring;
+          let RC  = ocra(KC, payC3(I, Qresp, CS, TC)) in
+          let MSK = msk_sigma(Secret, TH) in
+
+          event UE_Accept(ID_C, ID_S, SID, QC, QS, CS, TS, MSK);
+
+          event AcceptUE((ID_C, ID_S, SID, QC, QS, CS, TS));
+          event UEAccept((I, sigmaL3, pair(QC, QS), msk_sigma(Secret, TH)));
+          event UE_Begin_Response(ID_C, ID_S, SID, QC, QS, CS, TS, TC);
+          event PeerBeginAAA((ID_C, ID_S, SID, QC, QS, CS, TS, TC));
+          event UERespond((I, sigmaL3, pair(QC, QS), msk_sigma(Secret, TH)));
+          event UE_Gen_Response(ID_C, ID_S, SID, CS, TC);
+          event SessionKey_UE(MSK);
+          out(usch, senc(probeKS, KS)); out(usch, senc(probeKC, KC)); out(usch, senc(probeMSK, MSK)); out(usch, senc(probeEMSK, emsk_sigma(Secret, TH)));
+
+          out(usch, pair(I, pair(Qresp, pair(RC, pair(CS, TC)))))
+      else 0
+    else 0
+  else 0.
+
+let AAA_L3 =
+  out(usch, start);
+
+  in(sch, initmsg:bitstring) [precise];
+  let IDC = fst(initmsg) in
+  let a1  = snd(initmsg) in
+  let QC  = fst(a1) in
+  let SID = snd(a1) in
+
+  let I = ctx(sigmaL3, IDC, ID_S, SID) in
+  new QS: bitstring;
+  let Qreq = pair(QC, QS) in
+
+  new CS: bitstring;
+  new TS: bitstring;
+
+  let Secret = Kcs in
+  let TH     = h(thmsg3(sigmaL3, I, Qreq, CS, TS)) in
+  let KS     = kS(Secret, TH) in
+  let KC     = kC(Secret, TH) in
+  let RS     = ocra(KS, payS3(I, Qreq, CS, TS)) in
+
+  event AAA_Begin(IDC, ID_S, SID, QC, QS, CS, TS);
+
+  event PeerBeginUE((IDC, ID_S, SID, QC, QS, CS, TS));
+  event AAABegin((I, sigmaL3, pair(QC, QS), msk_sigma(Secret, TH)));
+  event AAA_Gen_Challenge(IDC, ID_S, SID, CS, TS);
+
+  out(usch, pair(I, pair(Qreq, pair(RS, pair(CS, TS)))));
+
+  in(usch, msg2:bitstring);
+  let I2    = fst(msg2) in
+  let b1    = snd(msg2) in
+  let Qresp = fst(b1) in
+  let b2    = snd(b1) in
+  let RC    = fst(b2) in
+  let b3    = snd(b2) in
+  let CC    = fst(b3) in
+  let TC    = snd(b3) in
+
+  if I2 = I then
+    if Qresp = pair(QS, QC) then
+      if CC = CS then
+        let RCexp = ocra(KC, payC3(I2, Qresp, CC, TC)) in
+        if RCexp = RC then
+          get usedResponse(=I2, =Qresp, =CC, =TC) in
+            0
+          else
+            insert usedResponse(I2, Qresp, CC, TC);
+            event AAA_ReplayFree_Response(IDC, ID_S, SID, QC, QS, CC, TC);
+
+            let MSK = msk_sigma(Secret, TH) in
+
+            event AAA_Accept(IDC, ID_S, SID, QC, QS, CS, TS, TC, MSK);
+
+            event AcceptAAA((IDC, ID_S, SID, QC, QS, CS, TS, TC));
+            event AAAAccept((I, sigmaL3, pair(QC, QS), msk_sigma(Secret, TH)));
+            event SessionKey_AAA(MSK);
+          out(usch, senc(probeKS, KS)); out(usch, senc(probeKC, KC)); out(usch, senc(probeMSK, MSK)); out(usch, senc(probeEMSK, emsk_sigma(Secret, TH)));
+
+            out(usch, success)
+        else 0
+      else 0
+    else 0
+  else 0.
+
+
+query x:bitstring; event(AcceptUE(x)) ==> event(PeerBeginUE(x)).
+
+query x:bitstring; event(AcceptAAA(x)) ==> event(PeerBeginAAA(x)).
+query x:bitstring; event(AcceptUE(x)).
+query x:bitstring; event(AcceptAAA(x)).
+
+process
+phase 1;
+    (!UE_L3 | !AAA_L3)
