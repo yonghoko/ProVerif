@@ -76,6 +76,10 @@ event PeerBeginUE(bitstring).
 event AcceptAAA(bitstring).
 event PeerBeginAAA(bitstring).
 
+query x:bitstring; event(AcceptAAA(x)) ==> event(PeerBeginAAA(x)).
+query x:bitstring; event(AcceptUE(x)).
+query x:bitstring; event(AcceptAAA(x)).
+
 let UE_L2 =
   in(usch, reqid:bitstring);
 
@@ -194,13 +198,6 @@ let AAA_L2 =
       else 0
     else 0
   else 0.
-
-
-
-
-query x:bitstring; event(AcceptAAA(x)) ==> event(PeerBeginAAA(x)).
-query x:bitstring; event(AcceptUE(x)).
-query x:bitstring; event(AcceptAAA(x)).
 
 process
 phase 1;

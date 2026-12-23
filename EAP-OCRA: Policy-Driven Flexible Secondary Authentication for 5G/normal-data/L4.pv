@@ -104,6 +104,20 @@ event AcceptFreshOrderedChallenge(bitstring, bitstring).
 event SendFreshOrderedResponse(bitstring, bitstring).
 event AcceptFreshOrderedResponse(bitstring, bitstring).
 
+query attacker(probeKS) phase 1.
+query attacker(probeKC) phase 1.
+query attacker(probeMSK) phase 1.
+query attacker(probeEMSK) phase 1.
+query attacker(probeMSK) phase 2.
+query attacker(probeEMSK) phase 2.
+query x:bitstring; inj-event(UEAccept(x)) ==> inj-event(AAABegin(x)).
+query x:bitstring; inj-event(AAAAccept(x)) ==> inj-event(UERespond(x)).
+query x:bitstring; inj-event(AAAAccept(x)) ==> inj-event(UEAccept(x)).
+query x:bitstring, q:bitstring; inj-event(AcceptFreshChallengeNonce(x,q)) ==> inj-event(SendFreshChallengeNonce(x,q)).
+query x:bitstring, q:bitstring; inj-event(AcceptFreshResponseNonce(x,q)) ==> inj-event(SendFreshResponseNonce(x,q)).
+query x:bitstring, q:bitstring; inj-event(AcceptFreshOrderedChallenge(x,q)) ==> inj-event(SendFreshOrderedChallenge(x,q)).
+query x:bitstring, q:bitstring; inj-event(AcceptFreshOrderedResponse(x,q)) ==> inj-event(SendFreshOrderedResponse(x,q)).
+
 let UE_L4 =
   in(usch, reqid:bitstring);
 
@@ -262,42 +276,6 @@ let AAA_L4 =
       else 0
     else 0
   else 0.
-
-
-query attacker(probeKS) phase 1.
-
-
-query attacker(probeKC) phase 1.
-
-
-query attacker(probeMSK) phase 1.
-
-
-query attacker(probeEMSK) phase 1.
-
-
-query attacker(probeMSK) phase 2.
-
-
-query attacker(probeEMSK) phase 2.
-
-
-query x:bitstring; inj-event(UEAccept(x)) ==> inj-event(AAABegin(x)).
-
-
-query x:bitstring; inj-event(AAAAccept(x)) ==> inj-event(UERespond(x)).
-
-
-query x:bitstring; inj-event(AAAAccept(x)) ==> inj-event(UEAccept(x)).
-
-
-query x:bitstring, q:bitstring; inj-event(AcceptFreshChallengeNonce(x,q)) ==> inj-event(SendFreshChallengeNonce(x,q)).
-
-query x:bitstring, q:bitstring; inj-event(AcceptFreshResponseNonce(x,q)) ==> inj-event(SendFreshResponseNonce(x,q)).
-
-query x:bitstring, q:bitstring; inj-event(AcceptFreshOrderedChallenge(x,q)) ==> inj-event(SendFreshOrderedChallenge(x,q)).
-
-query x:bitstring, q:bitstring; inj-event(AcceptFreshOrderedResponse(x,q)) ==> inj-event(SendFreshOrderedResponse(x,q)).
 
 process
   phase 1;

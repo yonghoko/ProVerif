@@ -81,6 +81,11 @@ event AcceptFreshOrderedChallenge(bitstring, bitstring).
 event SendFreshOrderedResponse(bitstring, bitstring).
 event AcceptFreshOrderedResponse(bitstring, bitstring).
 
+query x:bitstring, q:bitstring; inj-event(AcceptFreshChallengeNonce(x,q)) ==> inj-event(SendFreshChallengeNonce(x,q)).
+query x:bitstring, q:bitstring; inj-event(AcceptFreshResponseNonce(x,q)) ==> inj-event(SendFreshResponseNonce(x,q)).
+query x:bitstring, q:bitstring; inj-event(AcceptFreshOrderedChallenge(x,q)) ==> inj-event(SendFreshOrderedChallenge(x,q)).
+query x:bitstring, q:bitstring; inj-event(AcceptFreshOrderedResponse(x,q)) ==> inj-event(SendFreshOrderedResponse(x,q)).
+
 let UE_L2(CSexp: bitstring) =
   in(usch, reqid:bitstring);
 
@@ -200,14 +205,6 @@ let AAA_L2(CSexp: bitstring) =
       else 0
     else 0
   else 0.
-
-query x:bitstring, q:bitstring; inj-event(AcceptFreshChallengeNonce(x,q)) ==> inj-event(SendFreshChallengeNonce(x,q)).
-
-query x:bitstring, q:bitstring; inj-event(AcceptFreshResponseNonce(x,q)) ==> inj-event(SendFreshResponseNonce(x,q)).
-
-query x:bitstring, q:bitstring; inj-event(AcceptFreshOrderedChallenge(x,q)) ==> inj-event(SendFreshOrderedChallenge(x,q)).
-
-query x:bitstring, q:bitstring; inj-event(AcceptFreshOrderedResponse(x,q)) ==> inj-event(SendFreshOrderedResponse(x,q)).
 
 process
   (!(new CSv: bitstring; (UE_L2(CSv) | AAA_L2(CSv))))
